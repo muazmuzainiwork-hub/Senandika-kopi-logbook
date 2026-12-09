@@ -10,7 +10,7 @@ function renderRoute(focusHeading=false){
  selected=s.people.find(p=>personPath(p.id)===path)?.id||'';
  reportView=path==='/reports/dashboard'?'dashboard':'monthly';
  adminView=path==='/admin/brew-guide'?'brew':'menu';
- if(adminView!=='brew'){brewManage=false;brewFilters={};brewFilterOpen=false;}
+ if(adminView!=='brew'){brewManage=false;brewFilters={};brewFilterOpen=false;brewSearch='';}
  view=adminView==='brew'?'Admin':path==='/reports/dashboard'?'Reports':path.startsWith('/people/')?'People':Object.keys(tabPaths).find(tab=>tabPaths[tab]===path)||'Overview';
  historyPage=1;
  render();
@@ -30,6 +30,7 @@ const stats=(end,rows)=>{let balances=s.people.map(p=>bal(p.id,end));return '<di
 const isPickup=e=>Array.isArray(e.items)&&!Object.hasOwn(e,'amount');
 const deletePickupButton=e=>isPickup(e)?'<button type="button" class="btn" data-delete-pickup="'+esc(e.id)+'" aria-label="'+esc('Delete pickup on '+dates(e)+': '+desc(e))+'">Delete</button>':'';
 const activity=e=>'<div class="item"><span class="iconbox '+(e.items?'yellow':'')+'">'+ic(e.items?'cup':'cash')+'</span><div><strong>'+esc(name(e.person))+'</strong><small>'+esc(desc(e))+'</small></div><div class="push"><span class="money">'+rm(value(e))+'</span><small>'+dates(e)+'</small></div>'+deletePickupButton(e)+'</div>';
+const person=p=>routeLink('<span class="round '+(p.id==='k'?'tone':'')+'">'+esc(p.name.split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase())+'</span><div><strong>'+esc(p.name)+'</strong><small>'+(p.archived?'Archived':bal(p.id)<0?'Unpaid':bal(p.id)>0?'In credit':'Settled')+'</small></div><b class="push '+(bal(p.id)<0?'red':'green')+'">'+rm(bal(p.id))+'</b>',personPath(p.id),'item person');
 const pickupHistory=rows=>rows.map(activity).join('')||empty('No pickups recorded yet. Use Log pickup to record the first one.');
 const panel=(title,link,body)=>'<section class="panel"><div class="sidehead"><h2>'+title+'</h2>'+link+'</div>'+body+'</section>';
 const historyHeaders=['Date','Entry','Change','Balance'];
@@ -116,18 +117,15 @@ function render(){
  document.title='Senandika Kopi · Coffee Ledger';
  renderOwnerNav();
  const titles={Overview:'Home',People:selected?name(selected):'Ledger',Reports:'Reports',Admin:adminView==='brew'?'Brew Guide & Specs':'Coffee menu',Settings:'Settings'};
- const head='<div class="title"><div>'+((view==='Overview'||view==='People')?'<div class="kicker owner-kicker">Owner logbook</div>':'<div class="kicker"><i>✳</i> Coffee workspace</div>')+'<h1 tabindex="-1">'+esc(titles[view])+'</h1></div><span class="date">'+ic('date')+' '+fmt(today,{weekday:'short',day:'numeric',month:'short',year:'numeric'})+'</span></div>';
+ const head='<div class="title"><div><h1 tabindex="-1">'+esc(titles[view])+'</h1></div><span class="date">'+ic('date')+' '+fmt(today,{weekday:'short',day:'numeric',month:'short',year:'numeric'})+'</span></div>';
  let body='';
  if(view==='Overview')body=renderOwnerHome();
  if(view==='People')body=renderOwnerLedger();
  if(view==='Reports'){
   const tabs='<nav class="report-tabs" aria-label="Report views">'+routeLink('Monthly report','/reports','report-tab',reportView==='monthly')+routeLink('Dashboard','/reports/dashboard','report-tab',reportView==='dashboard')+'</nav>';
   const filter='<div class="reportbar report-month-toolbar"><label>Report month <input type="month" id="month" value="'+month+'"></label>';
-  if(reportView==='dashboard')body=tabs+filter+'</div>'+renderDashboard(s,month);
-  else{
-   const r=report();
-   body=tabs+filter+btn('Export report','monthlyStatement','btn dark','down')+'</div>'+stats(r.end,r.entries)+'<div class="reportblock">'+panel('Month-end balances','',table(r.balanceHead,r.balances))+'</div>'+panel('Monthly activity','',table(r.head,r.rows));
-  }
+  body=tabs+filter+(reportView==='monthly'?btn('Export report','monthlyStatement','btn dark','down'):'')+
+   '</div><div id="report-results">'+renderReportResults()+'</div>';
  }
  if(view==='Settings'){
   const options=['system','light','dark'].map(mode=>'<label><input type="radio" name="appearance" value="'+mode+'" '+(themePreference===mode?'checked':'')+'>'+mode[0].toUpperCase()+mode.slice(1)+'</label>').join('');
@@ -140,12 +138,51 @@ function render(){
  }
  $('#app').innerHTML=head+body
 }
+function renderReportResults(){
+ if(reportView==='dashboard')return renderDashboard(s,month);
+ const r=report();
+ return stats(r.end,r.entries)+'<div class="reportblock">'+panel('Month-end balances','',table(r.balanceHead,r.balances))+'</div>'+
+  panel('Monthly activity','',table(r.head,r.rows));
+}
 function table(head,rows,action){return '<div class="tablewrap"><table><thead><tr>'+head.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map((r,index)=>'<tr>'+r.map(v=>'<td>'+esc(v)+'</td>').join('')+(action?'<td>'+action(index)+'</td>':'')+'</tr>').join('')+'</tbody></table></div>'+(!rows.length?'<p class="empty">No entries for this period.</p>':'')}
 function report(){const end=month+'-31',entries=s.entries.filter(e=>e.date.startsWith(month)),head=['Date','Person','Entry','Unit price','Quantity','Change'],rows=ordered(entries).flatMap(e=>e.items?e.items.map(i=>[dates(e),name(e.person),i.coffee+(e.accounted?' (already accounted for)':''),rm(i.price),i.qty,rm(e.accounted?0:-i.qty*i.price)]):[[dates(e),name(e.person),desc(e),'','',rm(e.amount)]]);return {end,entries,head,rows,balanceHead:['Person','Credit left','Unpaid'],balances:s.people.map(p=>[p.name,rm(Math.max(0,bal(p.id,end))),rm(Math.max(0,-bal(p.id,end)))])}}
 function csv(){let r=report(),lines=[['Coffee ledger',month],r.balanceHead,...r.balances,['Total',rm(sum(s.people,p=>Math.max(0,bal(p.id,r.end)))),rm(sum(s.people,p=>Math.max(0,-bal(p.id,r.end))))],[],r.head,...r.rows];downloadCsv(lines,'Senandika-Kopi-'+month+'.csv')}
 function downloadCsv(lines,filename){let u=URL.createObjectURL(new Blob(['\uFEFF'+lines.map(row=>row.map(v=>'"'+String(v).replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"').join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));let a=document.createElement('a');a.href=u;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 const dlg=$('#dlg');
-function modal(title,body){dlg.innerHTML='<div class="between"><h2 id="dialog-title">'+title+'</h2><button class="x" aria-label="Close" data-act="close">×</button></div>'+body;if(!dlg.open)dlg.showModal()}
+function sizeDialogToViewport(){
+ const viewport=window.visualViewport;
+ const fit=viewport&&Math.abs(viewport.scale-1)<.01;
+ dlg.style.setProperty('--dialog-top',fit?viewport.offsetTop+'px':'0px');
+ dlg.style.setProperty('--dialog-bottom',fit?Math.max(0,window.innerHeight-viewport.height-viewport.offsetTop)+'px':'0px');
+ dlg.style.setProperty('--dialog-height',fit?viewport.height+'px':'100dvh');
+}
+function updateDialogViewport(event){
+ if(!dlg.open)return;
+ sizeDialogToViewport();
+ const field=document.activeElement;
+ if(event.type!=='resize'||!field?.matches('input,select,textarea')||!dlg.contains(field))return;
+ const body=dlg.querySelector('.dialog-body');
+ const visible=body.getBoundingClientRect(),control=field.getBoundingClientRect();
+ if(control.bottom>visible.bottom-12)body.scrollTop+=control.bottom-visible.bottom+12;
+ else if(control.top<visible.top+12)body.scrollTop+=control.top-visible.top-12;
+}
+window.visualViewport?.addEventListener('resize',updateDialogViewport);
+window.visualViewport?.addEventListener('scroll',updateDialogViewport);
+dlg.addEventListener('cancel',event=>{if(working)event.preventDefault();});
+function modal(title,body){
+ dlg.innerHTML='<div class="between dialog-header"><h2 id="dialog-title" tabindex="-1" autofocus>'+esc(title)+'</h2>'+
+  '<button type="button" class="x" aria-label="Close" data-act="close">×</button></div>'+
+  '<div class="dialog-body">'+body+'</div>';
+ sizeDialogToViewport();
+ if(!dlg.open)dlg.showModal();
+ dlg.querySelector('#dialog-title').focus({preventScroll:true});
+}
+function showDialogError(message){
+ const error=dlg.querySelector('.error');
+ if(!dlg.open||!error)return;
+ error.textContent=message;
+ error.scrollIntoView({block:'nearest'});
+}
 function statementDateFields(mode,range){
  if(mode==='month')return '<label>Month<input type="month" name="month" pattern="[0-9]{4}-[0-9]{2}" placeholder="YYYY-MM" required value="'+(range?.start||today).slice(0,7)+'"></label>';
  if(mode==='week')return '<label>Any date in the week<input type="date" name="week" required value="'+(range?.start||today)+'"></label><p class="sub statement-date-help">Weeks run Monday to Sunday.</p>';
@@ -155,7 +192,7 @@ function statementDateFields(mode,range){
 function chooseStatementDates(range){
  const mode=range?.mode||'all';
  const options=[['all','All time'],['month','Month'],['week','Week'],['custom','Custom dates']];
- modal('Export statement','<form data-type="statementRange"><label>Date range<select id="statement-mode" name="mode" autofocus>'+options.map(([key,label])=>'<option value="'+key+'"'+(key===mode?' selected':'')+'>'+label+'</option>').join('')+'</select></label><div id="statement-dates">'+statementDateFields(mode,range)+'</div><div class="error" role="alert"></div><div class="foot"><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn dark">Preview statement</button></div></form>');
+ modal('Export statement','<form data-type="statementRange"><label>Date range<select id="statement-mode" name="mode">'+options.map(([key,label])=>'<option value="'+key+'"'+(key===mode?' selected':'')+'>'+label+'</option>').join('')+'</select></label><div id="statement-dates">'+statementDateFields(mode,range)+'</div><div class="error" role="alert"></div><div class="foot"><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn dark">Preview statement</button></div></form>');
 }
 const isoDate=date=>date.toISOString().slice(0,10);
 function validDate(value){
@@ -187,12 +224,11 @@ function resolveStatementRange(fields){
 function confirmPickupDeletion(id){
  const pickup=s.entries.find(e=>e.id===id&&isPickup(e));
  if(!pickup)return;
- modal('Delete pickup?','<p class="notice">'+esc(name(pickup.person)+' · '+dates(pickup)+' · '+desc(pickup))+'</p><p>This pickup will be removed from balances and reports. You can restore it later in Settings → Deleted pickups.</p><form data-type="deletePickup"><input type="hidden" name="person" value="'+esc(pickup.person)+'"><input type="hidden" name="id" value="'+esc(pickup.id)+'"><div class="error" role="alert"></div><div class="foot"><button type="button" class="btn" data-act="close" autofocus>Cancel</button><button type="submit" class="btn dark">Delete pickup</button></div></form>');
- dlg.querySelector('[autofocus]').focus();
+ modal('Delete pickup?','<p class="notice">'+esc(name(pickup.person)+' · '+dates(pickup)+' · '+desc(pickup))+'</p><p>This pickup will be removed from balances and reports. You can restore it later in Settings → Deleted pickups.</p><form data-type="deletePickup"><input type="hidden" name="person" value="'+esc(pickup.person)+'"><input type="hidden" name="id" value="'+esc(pickup.id)+'"><div class="error" role="alert"></div><div class="foot"><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn dark">Delete pickup</button></div></form>');
 }
 function coffeeForm(c){
  const visibility=c?'<label>Pickup availability<select name="availability"><option value="active">Available</option><option value="hidden" '+(c.archived?'selected':'')+'>Hidden</option></select></label>':'';
- modal(c?'Edit coffee':'Add coffee','<form data-type="menu"><input type="hidden" name="id" value="'+esc(c?.id||'')+'"><label>Coffee name<input name="name" maxlength="60" required autofocus value="'+esc(c?.name||'')+'"></label><label>Price per cup (RM)<input type="number" name="price" min="0" max="10000" step=".01" required value="'+(c?(c.price/100).toFixed(2):'')+'"></label>'+visibility+'<div class="error" role="alert"></div><div class="foot">'+btn('Cancel','close')+'<button class="btn dark">Save coffee</button></div></form>');
+ modal(c?'Edit coffee':'Add coffee','<form data-type="menu"><input type="hidden" name="id" value="'+esc(c?.id||'')+'"><label>Coffee name<input name="name" maxlength="60" required value="'+esc(c?.name||'')+'"></label><label>Price per cup (RM)<input type="number" name="price" min="0" max="10000" step=".01" required value="'+(c?(c.price/100).toFixed(2):'')+'"></label>'+visibility+'<div class="error" role="alert"></div><div class="foot">'+btn('Cancel','close')+'<button class="btn dark">Save coffee</button></div></form>');
 }
 function line(){
  const options=s.menu.filter(c=>!c.archived).map(c=>'<option value="'+esc(c.id)+'" data-price="'+c.price+'">'+esc(c.name)+' · '+rm(c.price)+'</option>').join('');
@@ -201,10 +237,41 @@ function line(){
 function entry(type){let active=s.people.filter(p=>!p.archived);
  if(type==='pickup'&&!s.menu.some(c=>!c.archived)){modal('No coffees available',routeLink('Manage coffee menu',tabPaths.Admin,'btn dark'));return}
  if(type!=='person'&&!active.length){modal('Add a person first',btn('Add person','addperson')+(type==='payment'?ownerPaymentQr():''));return}
- let body=type==='person'?'<label>Person’s name<input name="name" maxlength="80" required autofocus></label>':'<label>Date<input type="date" name="date" value="'+today+'" required></label><label>Person<select name="person" required><option value="">Select a person</option>'+active.map(p=>'<option value="'+p.id+'" '+(selected===p.id?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></label>'+(type==='payment'?'<label>Amount received (RM)<input type="number" name="amount" min=".01" max="1000000" step=".01" required placeholder="0.00"></label>'+ownerPaymentQr():'<div id="lines">'+line()+'</div>'+btn('Add another coffee','more','link')+'<div class="notice" id="total"></div>');
+ let body=type==='person'?'<label>Person’s name<input name="name" maxlength="80" required></label>':'<label>Date<input type="date" name="date" value="'+today+'" required></label><label>Person<select name="person" required><option value="">Select a person</option>'+active.map(p=>'<option value="'+p.id+'" '+(selected===p.id?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></label>'+(type==='payment'?'<label>Amount received (RM)<input type="number" name="amount" min=".01" max="1000000" step=".01" required placeholder="0.00"></label>'+ownerPaymentQr():'<div id="lines">'+line()+'</div>'+btn('Add another coffee','more','link')+'<div class="notice" id="total"></div>');
  modal({person:'Add person',payment:'Record payment received',pickup:'Log a pickup'}[type],'<form id="entry" data-type="'+type+'">'+body+'<div role="alert" class="error"></div><div class="foot"><button type="button" data-act="close" class="btn">Cancel</button><button class="btn dark">Save '+type+'</button></div></form>');total()}
-function total(){if($('#total'))$('#total').textContent='Pickup total · '+rm(sum([...dlg.querySelectorAll('.fields')],f=>Number(f.querySelector('.coffee').selectedOptions[0].dataset.price)*Number(f.querySelector('.qty').value)))}
-async function save(a){if(working)return;working=true;dlg.querySelectorAll('button').forEach(b=>b.disabled=true);try{let res=await fetch('/api/ledger',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...a,revision:s.revision})});let data=await res.json();if(!res.ok){if(res.status===409){await load();dlg.querySelector('button[type=submit],button.btn.dark')?.setAttribute('data-stale','true');}throw Error(data.error||'Could not save.')}s=data;dlg.close();render()}catch(e){dlg.querySelector('.error').textContent=e.message}finally{working=false;dlg.querySelectorAll('button').forEach(b=>b.disabled=b.dataset.stale==='true')}}
+function total(){
+ const output=$('#total');
+ if(!output)return;
+ const lines=[...dlg.querySelectorAll('.pickup-line')];
+ for(const line of lines)line.querySelector('[data-act=remove]').disabled=lines.length===1;
+ output.textContent='Pickup total · '+rm(sum(lines,line=>Number(line.querySelector('.coffee').selectedOptions[0].dataset.price)*Number(line.querySelector('.qty').value)));
+}
+async function save(action){
+ if(working)return;
+ working=true;
+ const buttons=Array.from(dlg.querySelectorAll('button:enabled'));
+ for(const button of buttons)button.disabled=true;
+ try{
+  const res=await fetch('/api/ledger',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...action,revision:s.revision})});
+  const data=await res.json();
+  if(!res.ok){
+   if(res.status===409){
+    await load();
+    dlg.querySelector('button[type=submit],button.btn.dark')?.setAttribute('data-stale','true');
+   }
+   throw Error(data.error||'Could not save.');
+  }
+  s=data;
+  dlg.close();
+  render();
+  $('#app h1')?.focus({preventScroll:true});
+ }catch(error){
+  showDialogError(error.message);
+ }finally{
+  working=false;
+  for(const button of buttons)button.disabled=button.dataset.stale==='true';
+ }
+}
 window.addEventListener('popstate',()=>{
  if(dlg.open)dlg.close();
  if(s)renderRoute(true);
@@ -222,13 +289,21 @@ document.addEventListener('click',ev=>{
   return;
  }
  const b=ev.target.closest('button');if(!b)return;if(b.dataset.deletePickup){confirmPickupDeletion(b.dataset.deletePickup);return}if(b.dataset.editCoffee){coffeeForm(s.menu.find(c=>c.id===b.dataset.editCoffee));return}const a=b.dataset.act;if(!a)return;ev.preventDefault();
- if(a==='addcoffee')coffeeForm();else if(a==='retry')load();else if(a==='close')dlg.close();else if(a==='addperson')entry('person');else if(['pickup','payment'].includes(a))entry(a);else if(a==='statement'||a==='changeStatementDates')chooseStatementDates(a==='statement'?null:statementRange);else if(a==='monthlyStatement')showReport(false);else if(a==='returnReport')render();else if(a==='printReport')window.print();else if(a==='exportPerson')exportPerson();else if(a==='previous'||a==='next'){historyPage+=a==='next'?1:-1;render()}else if(a==='export')csv();else if(a==='all')modal('Pickup history',pickupHistory(ordered(s.entries.filter(e=>e.items))));else if(a==='more'){$('#lines').insertAdjacentHTML('beforeend',line());total()}else if(a==='remove'){if(dlg.querySelectorAll('.fields').length>1)b.closest('.fields').remove();total()}else if(a==='archive'){let p=s.people.find(p=>p.id===selected);modal(p.archived?'Restore person?':'Archive person?','<p class="notice">'+esc(p.name)+(p.archived?' will appear in the pickup list.':' will be removed from the pickup list. Their balance and history will be kept.')+'</p><div class="error"></div>'+btn('Confirm','confirmarchive','btn dark'))}else if(a==='confirmarchive')save({type:'archive',person:selected})});
+ if(a==='addcoffee')coffeeForm();else if(a==='retry')load();else if(a==='close'&&!working)dlg.close();else if(a==='addperson')entry('person');else if(['pickup','payment'].includes(a))entry(a);else if(a==='statement'||a==='changeStatementDates')chooseStatementDates(a==='statement'?null:statementRange);else if(a==='monthlyStatement')showReport(false);else if(a==='returnReport')render();else if(a==='printReport')window.print();else if(a==='exportPerson')exportPerson();else if(a==='previous'||a==='next'){historyPage+=a==='next'?1:-1;render()}else if(a==='export')csv();else if(a==='all')modal('Pickup history',pickupHistory(ordered(s.entries.filter(e=>e.items))));else if(a==='more'){
+  const lines=$('#lines');
+  lines.insertAdjacentHTML('beforeend',line());
+  total();
+  lines.lastElementChild.querySelector('.coffee').focus();
+ }else if(a==='remove'){
+  const row=b.closest('.pickup-line');
+  const neighbor=row.nextElementSibling||row.previousElementSibling;
+  if(neighbor){row.remove();total();neighbor.querySelector('.coffee').focus();}
+ }else if(a==='archive'){let p=s.people.find(p=>p.id===selected);modal(p.archived?'Restore person?':'Archive person?','<p class="notice">'+esc(p.name)+(p.archived?' will appear in the pickup list.':' will be removed from the pickup list. Their balance and history will be kept.')+'</p><div class="error" role="alert"></div><div class="foot"><button type="button" class="btn" data-act="close">Cancel</button>'+btn(p.archived?'Restore person':'Archive person','confirmarchive','btn dark')+'</div>')}else if(a==='confirmarchive')save({type:'archive',person:selected})});
 document.addEventListener('change',ev=>{
  if(ev.target.id==='month'){
   if(/^\d{4}-\d{2}$/.test(ev.target.value)&&validDate(ev.target.value+'-01')){
    month=ev.target.value;
-   render();
-   $('#month').focus();
+   $('#report-results').innerHTML=renderReportResults();
   }
   return;
  }
@@ -245,14 +320,27 @@ document.addEventListener('change',ev=>{
 }if(ev.target.matches('.coffee'))total()});
 document.addEventListener('input',total);document.addEventListener('submit',ev=>{ev.preventDefault();let f=ev.target,a={type:f.dataset.type,...Object.fromEntries(new FormData(f))};if(a.type==='statementRange'){
  try{statementRange=resolveStatementRange(a)}catch(error){
-  dlg.querySelector('.error').textContent=error.message;
+  showDialogError(error.message);
   return;
  }
  dlg.close();
  showReport(true);
  return;
 }if(a.type==='restoreBackup')a.backup=pendingBackup;if(a.type==='payment')a.amount=Math.round(Number(a.amount)*100);if(a.type==='menu'){a.price=Math.round(Number(a.price)*100);a.archived=a.availability==='hidden'}if(a.type==='pickup')a.items=[...f.querySelectorAll('.fields')].map(l=>({id:l.querySelector('.coffee').value,price:Number(l.querySelector('.coffee').selectedOptions[0].dataset.price),qty:Number(l.querySelector('.qty').value)}));save(a)});
-async function load(){try{let r=await fetch('/api/ledger');if(!r.ok)throw Error();s=await r.json();renderRoute()}catch{$('#app').innerHTML='<div class="empty">Could not load the ledger. '+btn('Retry','retry')+'</div>'}}load();
+const ledgerLoading=$('#ledger-loading');
+async function load(){
+ const app=$('#app');
+ if(!s&&!ledgerLoading.isConnected)app.replaceChildren(ledgerLoading);
+ try{
+  const response=await fetch('/api/ledger');
+  if(!response.ok)throw Error();
+  s=await response.json();
+  renderRoute();
+ }catch{
+  app.innerHTML='<div class="empty">Could not load the ledger. '+btn('Retry','retry')+'</div>';
+ }
+}
+load();
 
 if('serviceWorker' in navigator){
  navigator.serviceWorker.register('/service-worker.js').catch(error=>{
