@@ -1,0 +1,1 @@
+{"private":true,"type":"module","scripts":{"dev":"python3 build.py && node scripts/preview.mjs","test":"python3 build.py && node --test tests/*.test.mjs"}}

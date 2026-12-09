@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Senandika Kopi coffee cup</title>
+  <rect width="512" height="512" fill="#253e31"/>
+  <path d="M103 313h305" fill="none" stroke="#b6c7aa" stroke-width="12" stroke-linecap="round"/>
+  <path d="M142 205h184v53c0 58-34 91-92 91s-92-33-92-91zm184 10h25c50 0 52 62 6 62h-33" fill="#f7eedb" stroke="#f7eedb" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M332 229h18c30 0 30 33 1 33h-19z" fill="#253e31"/>
+  <path d="M198 168c-27-27 29-37 7-66m53 66c-27-27 29-37 7-66" fill="none" stroke="#d1a783" stroke-width="10" stroke-linecap="round"/>
+  <path d="M148 365h211" stroke="#d1a783" stroke-width="9" stroke-linecap="round"/>
+</svg>

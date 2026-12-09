@@ -1,0 +1,16 @@
+/dist/
+/node_modules/
+/.openai/
+/.wrangler/
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.db
+*.db-*
+/backups/
+Senandika-Kopi-backup*.json
+/src/duitnow-payment.jpeg
