@@ -3,8 +3,14 @@
 An owner-only coffee logbook for tracking pickups, customer credit and dues, and bean brew recipes. Record payments after you receive them. The app does not connect to your bank or reconcile DuitNow payments automatically.
 
 - **Home and Ledger:** log pickups, record payments, see unpaid balances, and export customer statements.
-- **Brew Guides:** save dose, yield, target time, grind size and tasting notes. The brew ratio is calculated from the weights. Filter by brand, bean type, roast, source, or taste note.
+- **Brew Guides:** save dose, yield, target time, grind size and tasting notes. The brew ratio is calculated from the weights. Search by brand or bean name and filter by brand, bean type, roast, source, or taste note.
 - **Reports and Settings:** view monthly activity and charts, export CSV or print a PDF, manage coffee prices, and export or restore ledger backups.
+
+## Recent updates
+
+- A centered spinner appears while the ledger opens, with a static indicator for reduced-motion settings.
+- Brew Guide search matches partial brand and bean names and works with the existing filters.
+- Mobile forms scroll within the visible screen when the keyboard opens. The report month picker keeps focus when results refresh.
 
 ## Run locally
 

@@ -22,7 +22,7 @@ function brewRatio(dose,yieldWeight){
  if(!Number.isFinite(input)||!Number.isFinite(output)||input<=0||output<=0)return '';
  return '1:'+new Intl.NumberFormat('en-MY',{maximumFractionDigits:2,useGrouping:false}).format(output/input);
 }
-let brewFilters={},brewFilterOpen=false;
+let brewFilters={},brewFilterOpen=false,brewSearch='';
 const brewFilterFields=[
  ['brand','Brand','All brands'],
  ['beanType','Bean type','All bean types'],
@@ -42,10 +42,14 @@ function brewFilterOptions(guides,field){
  }
  return [...choices].map(([key,label])=>({key,label})).sort((a,b)=>a.label.localeCompare(b.label,'en',{sensitivity:'base'}));
 }
-function filterBrewGuides(guides,filters){
- return guides.filter(guide=>brewFilterFields.every(([field])=>
-  !filters[field]||brewFilterValues(guide,field).some(value=>brewKey(value)===filters[field])
- ));
+function filterBrewGuides(guides,filters,search=''){
+ const query=brewKey(search);
+ return guides.filter(guide=>
+  (!query||[guide.name,guide.brand||''].some(value=>brewKey(value).includes(query)))&&
+  brewFilterFields.every(([field])=>
+   !filters[field]||brewFilterValues(guide,field).some(value=>brewKey(value)===filters[field])
+  )
+ );
 }
 function renderBrewFilterCard(guides,visibleCount){
  const controls=brewFilterFields.map(([field,label,allLabel])=>{
@@ -66,11 +70,11 @@ function activeBrewFilterCount(){return brewFilterFields.filter(([field])=>!!bre
 function brewFilterCount(visible,total){return visible+' of '+total+(total===1?' recipe':' recipes');}
 function renderBrewResults(guides,visible){
  if(!guides.length)return empty('No brew guides yet. Add a bean to save its recipe.');
- if(!visible.length)return empty('No recipes match these filters. Try a different selection or clear the filters.');
+ if(!visible.length)return empty(brewKey(brewSearch)?'No recipes match your search. Try another brand or bean name, or adjust your filters.':'No recipes match these filters. Try a different selection or clear the filters.');
  return '<ul class="brew-list">'+renderBrewRows(visible)+'</ul>';
 }
 function updateBrewFilterResults(){
- const guides=s.brewGuides||[],visible=filterBrewGuides(guides,brewFilters);
+ const guides=s.brewGuides||[],visible=filterBrewGuides(guides,brewFilters,brewSearch);
  $('#brew-filter-results').innerHTML=renderBrewResults(guides,visible);
  $('#brew-filter-count').textContent=brewFilterCount(visible.length,guides.length);
  const active=activeBrewFilterCount(),badge=$('#brew-filter-active');
@@ -81,11 +85,11 @@ function renderBrewGuides(guides){
  for(const [field] of brewFilterFields){
   if(brewFilters[field]&&!brewFilterOptions(guides,field).some(option=>option.key===brewFilters[field]))delete brewFilters[field];
  }
- const visible=filterBrewGuides(guides,brewFilters);
+ const visible=filterBrewGuides(guides,brewFilters,brewSearch);
  const manage=guides.length?'<button type="button" class="btn" data-act="brewManage" aria-pressed="'+brewManage+'">'+(brewManage?'Done':'Manage')+'</button>':'';
  return '<div class="brew-toolbar">'+manage+btn('Add brew guide','brewAdd','btn dark','plus')+'</div>'+
   renderBrewFilterCard(guides,visible.length)+
-  panel('Bean recipes','','<div id="brew-filter-results">'+renderBrewResults(guides,visible)+'</div>');
+  panel('Bean recipes','','<label class="brew-search">Search by brand or bean name<input id="brew-search" type="search" aria-controls="brew-filter-results" value="'+esc(brewSearch)+'"></label><div id="brew-filter-results">'+renderBrewResults(guides,visible)+'</div>');
 }
 function renderBrewRows(guides){
  return [...guides].sort((a,b)=>a.name.localeCompare(b.name)).map(guide=>{
@@ -105,7 +109,7 @@ function brewForm(guide){
  const field=(label,name,options='',required=true)=>'<label>'+label+'<input name="'+name+'" '+options+(required?' required':'')+' value="'+esc(guide?.[name]??'')+'"></label>';
  const choice=(label,name)=>'<label>'+label+'<select name="'+name+'"><option value="">Not specified</option>'+brewChoices[name].map(value=>'<option'+(guide?.[name]===value?' selected':'')+'>'+value+'</option>').join('')+'</select></label>';
  modal(guide?'Edit brew guide':'Add brew guide','<form data-type="brewGuide"><input type="hidden" name="id" value="'+esc(guide?.id??'')+'">'+
-  field('Bean name','name','maxlength="80" autofocus')+
+  field('Bean name','name','maxlength="80"')+
   field('Brand','brand','maxlength="80"',false)+'<div class="brew-fields">'+choice('Bean type','beanType')+choice('Roast level','roastLevel')+'</div>'+
   choice('Bean source','beanSource')+'<div class="brew-fields">'+
   field('Grams in (g)','dose','type="number" min=".01" max="10000" step="any" placeholder="18"')+
@@ -127,8 +131,7 @@ function brewForm(guide){
 function confirmBrewDeletion(guide){
  modal('Delete brew guide?','<p class="notice">Delete the recipe for <strong>'+esc(guide.name)+'</strong>? This won’t change your coffee menu or ledger.</p>'+
   '<form data-type="deleteBrewGuide"><input type="hidden" name="id" value="'+esc(guide.id)+'"><input type="hidden" name="confirm" value="DELETE">'+
-  '<div class="error" role="alert"></div><div class="foot"><button type="button" class="btn" data-act="close" autofocus>Cancel</button><button type="submit" class="btn dark">Delete brew guide</button></div></form>');
- dlg.querySelector('[autofocus]').focus();
+  '<div class="error" role="alert"></div><div class="foot"><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn dark">Delete brew guide</button></div></form>');
 }
 document.addEventListener('click',event=>{
  const button=event.target.closest('button');
@@ -150,6 +153,11 @@ document.addEventListener('click',event=>{
  if(guide)(button.dataset.brewEdit?brewForm:confirmBrewDeletion)(guide);
 });
 document.addEventListener('input',event=>{
+ if(event.target.id==='brew-search'){
+  brewSearch=event.target.value;
+  updateBrewFilterResults();
+  return;
+ }
  const form=event.target.closest('form[data-type="brewGuide"]');
  if(form&&['dose','yield'].includes(event.target.name)){
   form.querySelector('output').textContent=brewRatio(form.elements.dose.value,form.elements.yield.value)||'Not calculated yet';

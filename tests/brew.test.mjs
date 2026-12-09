@@ -89,7 +89,11 @@ test('brew filters combine profile and taste notes without hiding untagged recip
   {name:'Star',beanType:'Robusta',roastLevel:'Light',tasteNotes:[{text:'Cocoa',color:0}]},
   {name:'Old'}
  ];
- const names=(f)=>Array.from(context.filterBrewGuides(rows,f),x=>x.name);
+ const names=(f,query)=>Array.from(context.filterBrewGuides(rows,f,query),x=>x.name);
+ assert.deepEqual(names({},' ROAST & '),['Moon','Sun']);
+ assert.deepEqual(names({},'ol'),['Old']);
+ assert.deepEqual(names({roastLevel:'dark'},'roast'),['Sun']);
+ assert.deepEqual(names({},'missing'),[]);
  assert.deepEqual(names({}),['Moon','Sun','Star','Old']);
  assert.deepEqual(names({brand:'roast & co',beanType:'arabica',roastLevel:'light',beanSource:'single origin espresso',tasteNote:'peach'}),['Moon']);
  assert.deepEqual(names({roastLevel:'dark',tasteNote:'cocoa'}),[]);
