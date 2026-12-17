@@ -21,7 +21,7 @@ const fmt=(d,opt={day:'numeric',month:'short',year:'numeric'})=>new Date(d+'T12:
 const rm=n=>(n<0?'−':'')+'RM '+(Math.abs(n)/100).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2});
 const value=e=>e.accounted?0:e.amount??-e.items.reduce((a,i)=>a+i.qty*i.price,0),sum=(v,f)=>v.reduce((a,b)=>a+f(b),0),bal=(id,end='9999')=>sum(s.entries.filter(e=>e.person===id&&e.date<=end),value);
 const name=id=>s.people.find(p=>p.id===id).name,dates=e=>e.end?fmt(e.date,{day:'numeric'})+'–'+fmt(e.end):fmt(e.date);
-const desc=e=>e.items?e.items.map(i=>i.coffee+' × '+i.qty).join(', ')+(e.accounted?' (already accounted for)':''):e.reversalOf?'Payment reversal · '+e.reason+' · recorded '+new Date(e.createdAt).toLocaleString('en-MY',{timeZone:'Asia/Kuala_Lumpur'}):e.confirmed?'Confirmed remaining credit':e.opening?'Opening credit':'Payment received'+(s.entries.some(r=>r.reversalOf===e.id)?' (reversed)':'');
+const desc=e=>e.items?e.items.map(i=>i.coffee+' × '+i.qty).join(', ')+(e.accounted?' (already accounted for)':''):e.reversalOf?'Payment reversal · '+e.reason+' · recorded '+new Date(e.createdAt).toLocaleString('en-MY',{timeZone:'Asia/Kuala_Lumpur'}):e.confirmed?'Confirmed remaining credit':e.opening?'Opening credit':'Payment received'+(e.paymentMethod?' via '+(e.paymentMethod==='rhb'?'RHB':'TNG'):'')+(s.entries.some(r=>r.reversalOf===e.id)?' (reversed)':'');
 const ordered=entries=>[...entries].reverse().sort((a,b)=>(b.end||b.date).localeCompare(a.end||a.date));
 const btn=(label,act,cls='btn',icon='')=>'<button class="'+cls+'" data-act="'+act+'">'+(icon?ic(icon):'')+label+'</button>';
 const routeLink=(label,path,cls,active=false)=>'<a class="'+cls+'" href="'+path+'" data-route'+(active?' aria-current="page"':'')+'>'+label+'</a>';
@@ -237,14 +237,21 @@ function line(){
 function entry(type){let active=s.people.filter(p=>!p.archived);
  if(type==='pickup'&&!s.menu.some(c=>!c.archived)){modal('No coffees available',routeLink('Manage coffee menu',tabPaths.Admin,'btn dark'));return}
  if(type!=='person'&&!active.length){modal('Add a person first',btn('Add person','addperson')+(type==='payment'?ownerPaymentQr():''));return}
- let body=type==='person'?'<label>Person’s name<input name="name" maxlength="80" required></label>':'<label>Date<input type="date" name="date" value="'+today+'" required></label><label>Person<select name="person" required><option value="">Select a person</option>'+active.map(p=>'<option value="'+p.id+'" '+(selected===p.id?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></label>'+(type==='payment'?'<label>Amount received (RM)<input type="number" name="amount" min=".01" max="1000000" step=".01" required placeholder="0.00"></label>'+ownerPaymentQr():'<div id="lines">'+line()+'</div>'+btn('Add another coffee','more','link')+'<div class="notice" id="total"></div>');
- modal({person:'Add person',payment:'Record payment received',pickup:'Log a pickup'}[type],'<form id="entry" data-type="'+type+'">'+body+'<div role="alert" class="error"></div><div class="foot"><button type="button" data-act="close" class="btn">Cancel</button><button class="btn dark">Save '+type+'</button></div></form>');total()}
+ const pickupPayment='<fieldset class="pickup-payment"><legend>Payment</legend><label class="pickup-paid-toggle"><input type="checkbox" name="paidNow" value="true"><span><strong>Paid now by QR</strong><small>Create a payment record for this pickup total.</small></span></label><div class="pickup-payment-details"><div class="pickup-payment-total"><span>Amount to receive</span><strong id="paid-amount">RM 0.00</strong></div>'+ownerPaymentQr({open:true,selectName:'paymentMethod'})+'</div></fieldset>';
+ let body=type==='person'?'<label>Person’s name<input name="name" maxlength="80" required></label>':'<label>Date<input type="date" name="date" value="'+today+'" required></label><label>Person<select name="person" required><option value="">Select a person</option>'+active.map(p=>'<option value="'+p.id+'" '+(selected===p.id?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></label>'+(type==='payment'?'<label>Amount received (RM)<input type="number" name="amount" min=".01" max="1000000" step=".01" required placeholder="0.00"></label>'+ownerPaymentQr():'<div id="lines">'+line()+'</div>'+btn('Add another coffee','more','link')+'<div class="notice" id="total"></div>'+pickupPayment);
+ modal({person:'Add person',payment:'Record payment received',pickup:'Log a pickup'}[type],'<form id="entry" data-type="'+type+'">'+body+'<div role="alert" class="error"></div><div class="foot"><button type="button" data-act="close" class="btn">Cancel</button><button class="btn dark" data-submit-label>Save '+type+'</button></div></form>');total()}
 function total(){
  const output=$('#total');
  if(!output)return;
  const lines=[...dlg.querySelectorAll('.pickup-line')];
  for(const line of lines)line.querySelector('[data-act=remove]').disabled=lines.length===1;
- output.textContent='Pickup total · '+rm(sum(lines,line=>Number(line.querySelector('.coffee').selectedOptions[0].dataset.price)*Number(line.querySelector('.qty').value)));
+ const amount=sum(lines,line=>Number(line.querySelector('.coffee').selectedOptions[0].dataset.price)*Number(line.querySelector('.qty').value));
+ output.textContent='Pickup total · '+rm(amount);
+ const paid=dlg.querySelector('[name=paidNow]')?.checked;
+ const paidAmount=$('#paid-amount');
+ if(paidAmount)paidAmount.textContent=rm(amount);
+ const submit=dlg.querySelector('[data-submit-label]');
+ if(submit)submit.textContent=paid?'Save pickup & payment':'Save pickup';
 }
 async function save(action){
  if(working)return;
@@ -326,7 +333,7 @@ document.addEventListener('input',total);document.addEventListener('submit',ev=>
  dlg.close();
  showReport(true);
  return;
-}if(a.type==='restoreBackup')a.backup=pendingBackup;if(a.type==='payment')a.amount=Math.round(Number(a.amount)*100);if(a.type==='menu'){a.price=Math.round(Number(a.price)*100);a.archived=a.availability==='hidden'}if(a.type==='pickup')a.items=[...f.querySelectorAll('.fields')].map(l=>({id:l.querySelector('.coffee').value,price:Number(l.querySelector('.coffee').selectedOptions[0].dataset.price),qty:Number(l.querySelector('.qty').value)}));save(a)});
+}if(a.type==='restoreBackup')a.backup=pendingBackup;if(a.type==='payment')a.amount=Math.round(Number(a.amount)*100);if(a.type==='menu'){a.price=Math.round(Number(a.price)*100);a.archived=a.availability==='hidden'}if(a.type==='pickup'){a.items=[...f.querySelectorAll('.fields')].map(l=>({id:l.querySelector('.coffee').value,price:Number(l.querySelector('.coffee').selectedOptions[0].dataset.price),qty:Number(l.querySelector('.qty').value)}));a.paidNow=a.paidNow==='true'}save(a)});
 const ledgerLoading=$('#ledger-loading');
 async function load(){
  const app=$('#app');
@@ -347,3 +354,4 @@ if('serviceWorker' in navigator){
   console.warn('Could not register the app service worker.',error);
  });
 }
+

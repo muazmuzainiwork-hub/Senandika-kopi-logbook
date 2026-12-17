@@ -21,6 +21,9 @@ test('the owner shell keeps existing URLs and replaces the floating payment shor
  assert.doesNotMatch(html,/<button[^>]+class="payment-fab"/);
  assert.match(html,/id="nav" aria-label="Main navigation"/);
  assert.match(html,/href="\/settings"[^>]+id="settings-link"/);
+ assert.match(html,/Paid now by QR/);
+ assert.match(html,/selectName:'paymentMethod'/);
+ assert.match(html,/Save pickup & payment/);
 });
 
 
@@ -45,3 +48,4 @@ test('the public build starts with an empty ledger and has no default payment QR
  const icon=await worker.fetch(new Request(base+'/pwa/icon-192.png'),env);
  assert.equal(icon.headers.get('Content-Type'),'image/png');
 });
+

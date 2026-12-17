@@ -63,7 +63,21 @@ function renderOwnerLedger(){
   section('Other accounts',groups.other,'No other active accounts.')+
   (groups.archived.length?section('Archived accounts',groups.archived):'')+'</div>';
 }
-function ownerPaymentQr(){
- if(!paymentQrEnabled)return '';
- return '<details class="owner-payment-info"><summary>Show DuitNow QR</summary><p>Scan to pay. Record the payment here only after you receive it.</p><div class="payment-qr"><img src="/duitnow-payment.jpeg" width="760" height="1080" loading="lazy" alt="Senandika Kopi DuitNow QR code"></div></details>';
+function ownerPaymentQr({open=false,selectName=''}={}){
+ if(!paymentQrEnabled&&!rhbQrEnabled)return '<p>QR images are not configured for this deployment.</p>';
+ return `<details class="owner-payment-info"${open?' open':''}>
+  <summary>Show DuitNow QR</summary>
+  <label>Receive payment via
+   <span class="qr-choice"><select${selectName?' name="'+selectName+'"':''}>
+    ${paymentQrEnabled?'<option value="tng">Touch ’n Go eWallet (TNG)</option>':''}
+    ${rhbQrEnabled?'<option value="rhb">RHB Bank</option>':''}
+   </select></span>
+  </label>
+  <div aria-live="polite" class="qr-cards">
+   <figure class="qr-tng"><div><img src="/duitnow-payment.jpeg" loading="lazy" alt="Touch ’n Go DuitNow QR"></div><figcaption>Senandika Kopi</figcaption></figure>
+   <figure class="qr-rhb"><div><img src="/rhb-payment.jpeg" loading="lazy" alt="RHB DuitNow QR"></div><figcaption>RHB Bank</figcaption></figure>
+  </div>
+  <p>Save the payment only after you receive it.</p>
+ </details>`;
 }
+

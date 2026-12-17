@@ -103,6 +103,7 @@ export function validateBackup(file){
    for(const i of e.items)if(!i||!text(i.coffee,60)||!Number.isSafeInteger(i.qty)||i.qty<1||i.qty>999||!Number.isSafeInteger(i.price)||i.price<0||i.price>1000000)fail();
   }else{
    if(!Number.isSafeInteger(e.amount)||Math.abs(e.amount)>100000000||e.accounted)fail();
+   if(e.paymentMethod!==undefined&&!['tng','rhb'].includes(e.paymentMethod))fail();
    if(e.reversalOf){
     const original=s.entries.find(x=>x.id===e.reversalOf);
     if(!original||original.items||original.opening||original.confirmed||original.reversalOf||original.amount<=0||e.person!==original.person||e.amount!==-original.amount||e.date!==original.date||!text(e.reason,500)||!timestamp(e.createdAt)||reversals.has(e.reversalOf)||e.opening||e.confirmed)fail();
@@ -162,8 +163,16 @@ export function update(s,a){
  if(p.archived||!iso(a.date))throw Error('Choose an active person and a valid date.');
  let e={id:crypto.randomUUID(),person:p.id,date:a.date};
  if(a.type==='payment'&&Number.isSafeInteger(a.amount)&&a.amount>0&&a.amount<=100000000)e.amount=a.amount;
- else if(a.type==='pickup' && Array.isArray(a.items) && a.items.length && a.items.length<=30) e.items=a.items.map(item=>pickupItem(menuFor(s),item));
- else throw Error('Check the quantity and amount.');s.entries.push(e)
+ else if(a.type==='pickup' && Array.isArray(a.items) && a.items.length && a.items.length<=30){
+  e.items=a.items.map(item=>pickupItem(menuFor(s),item));
+  if(a.paidNow===true){
+   if(!['tng','rhb'].includes(a.paymentMethod))throw Error('Choose Touch ’n Go or RHB for the QR payment.');
+   const amount=e.items.reduce((total,item)=>total+item.price*item.qty,0);
+   if(!Number.isSafeInteger(amount)||amount<=0||amount>100000000)throw Error('Check the pickup total.');
+   s.entries.push(e,{id:crypto.randomUUID(),person:p.id,date:a.date,amount,paymentMethod:a.paymentMethod});
+   return;
+  }
+ }else throw Error('Check the quantity and amount.');s.entries.push(e)
 }
 export default {async fetch(req,env){const path=new URL(req.url).pathname;
  if(Object.hasOwn(ASSETS,path)){
@@ -197,3 +206,4 @@ export default {async fetch(req,env){const path=new URL(req.url).pathname;
  ]))[1]:await write.run();
  return result.meta.changes===1?json({...state,revision:row.revision+1}):json({error:'Ledger changed. Refresh and try again.'},409)
  }catch{return json({error:'The ledger could not be loaded. Please retry.'},503)}}};
+

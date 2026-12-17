@@ -6,6 +6,7 @@ src=Path('src')
 client=(src/'client.js').read_text()+'\n'+(src/'dashboard.js').read_text()+'\n'+(src/'recovery.js').read_text()+'\n'+(src/'brew.js').read_text()+'\n'+(src/'owner.js').read_text()
 payment_qr=src/'duitnow-payment.jpeg'
 client=f'const paymentQrEnabled={json.dumps(payment_qr.is_file())};\n'+client
+client=f'const rhbQrEnabled={json.dumps((src/"rhb-payment.jpeg").is_file())};\n'+client
 page=(src/'page.html').read_text().replace('/*CLIENT*/',client)
 out=Path('dist/server')
 out.mkdir(parents=True,exist_ok=True)
@@ -17,6 +18,8 @@ assets={
 }
 if payment_qr.is_file():
     assets['/duitnow-payment.jpeg']=('image/jpeg', payment_qr)
+if (src/'rhb-payment.jpeg').is_file():
+    assets['/rhb-payment.jpeg']=('image/jpeg', src/'rhb-payment.jpeg')
 for size in (180,192,512):
     icon=f'icon-{size}.png'
     assets[f'/pwa/{icon}']=('image/png', src/'pwa'/icon)
@@ -31,3 +34,4 @@ encoded_assets={
     +(src/'seed.mjs').read_text()
     +(src/'server.mjs').read_text()
 )
+

@@ -24,6 +24,21 @@ test('pickup recovery retains historical price, accounted flag and audit; paymen
  assert.throws(()=>update(s,{type:'restorePickup',person:'p',id:'pick'}));
  s.entries.push({id:'pay',person:'p',date:'2026-11-01',amount:100});assert.throws(()=>update(s,{type:'deletePickup',person:'p',id:'pay'}));
 });
+test('a QR-paid pickup atomically creates an equal payment record',()=>{
+ const s=blank();
+ update(s,{type:'pickup',person:'p',date:'2026-12-17',items:[{id:'c',price:700,qty:2}],paidNow:true,paymentMethod:'rhb'});
+ assert.equal(s.entries.length,2);
+ assert.deepEqual(s.entries[0].items,[{coffee:'Coffee',qty:2,price:700}]);
+ assert.equal(s.entries[1].amount,1400);
+ assert.equal(s.entries[1].paymentMethod,'rhb');
+ assert.equal(s.entries[1].person,'p');
+ assert.equal(s.entries[1].date,'2026-12-17');
+ assert.equal(validateBackup(backup(s)).entries[1].paymentMethod,'rhb');
+
+ const invalid=blank();
+ assert.throws(()=>update(invalid,{type:'pickup',person:'p',date:'2026-12-17',items:[{id:'c',price:700,qty:1}],paidNow:true,paymentMethod:'cash'}));
+ assert.equal(invalid.entries.length,0);
+});
 test('malformed backups reject orphan records, duplicate IDs, bad dates and forged reversals',()=>{
  for(const change of [s=>s.people.push({...s.people[0]}),s=>s.entries.push({id:'x',person:'missing',date:'2026-01-01',amount:100}),s=>s.entries.push({id:'x',person:'p',date:'2026-02-30',amount:100}),s=>s.entries.push({id:'x',person:'p',date:'2026-01-01',amount:-100,reversalOf:'missing',reason:'Fake',createdAt:new Date().toISOString()})]){
   const s=blank();change(s);assert.throws(()=>validateBackup(backup(s)));
@@ -51,3 +66,4 @@ test('API restore is atomic, preserves pre-restore snapshot and rejects stale/in
  assert.deepEqual((await get('/api/backup/previous')).data.ledger,previous.data.ledger);
  const undo=await post({type:'restoreBackup',revision:restored.data.revision,confirm:'RESTORE',backup:previous.data});assert.equal(undo.status,200);assert.deepEqual(undo.data.entries,initial.data.entries);
 });
+

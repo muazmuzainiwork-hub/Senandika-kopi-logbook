@@ -256,9 +256,32 @@ body>header{padding-top:env(safe-area-inset-top)}
 .owner-account-summary strong{display:block}
 .owner-payment-info{margin:14px 0 3px;padding:0 12px;border:1px solid var(--owner-border);border-radius:8px}
 .owner-payment-info summary{cursor:pointer;min-height:44px;padding-block:11px;font-size:14px;font-weight:700}
-.owner-payment-info p{font-size:14px;color:var(--owner-muted)}
-.owner-payment-info .payment-qr{margin-bottom:12px}
-.owner-payment-info .payment-qr img{max-height:48dvh}
+.owner-payment-info p{font-size:14px;color:var(--owner-muted);text-align:center;margin:8px 0 14px}
+.owner-payment-info label{margin:0 0 12px}
+.qr-choice{position:relative}
+.qr-choice select{appearance:none;width:100%;min-height:46px;padding-right:34px;font-size:1rem}
+.qr-choice::after{content:"";position:absolute;right:16px;top:42%;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
+.qr-cards figure{margin:0;text-align:center;font-weight:700}
+.qr-cards .qr-rhb,.owner-payment-info:has(option[value=rhb]:checked) .qr-tng{display:none}
+.owner-payment-info:has(option[value=rhb]:checked) .qr-rhb{display:block}
+.qr-cards figure div{width:min(100%,clamp(220px,40dvh,300px));aspect-ratio:1;overflow:hidden;border-radius:12px;margin:0 auto 8px;background:white}
+ /* Frame a 426px TNG or 546px RHB square in the original JPEG, including white space around each code. */
+.qr-cards img{display:block;max-width:none;height:auto}
+.qr-tng img{width:178.404%;transform:translate(-20.79%,-20.1%)}
+.qr-rhb img{width:236.264%;transform:translate(-28.837%,-20.672%)}
+.pickup-payment{margin:18px 0 0;padding:0 13px 13px;border:1px solid var(--owner-border);border-radius:10px}
+.pickup-payment legend{padding:0 6px;font-size:14px;font-weight:700}
+.pickup-paid-toggle{display:flex;align-items:center;gap:12px;margin:4px 0;padding:10px 2px;cursor:pointer}
+.pickup-paid-toggle input{width:20px;height:20px;accent-color:#294936;flex:none}
+.pickup-paid-toggle span,.pickup-paid-toggle small{display:block}
+.pickup-paid-toggle small{margin-top:2px;font-weight:400}
+.pickup-payment-details{display:none;padding-top:10px;border-top:1px solid var(--owner-border)}
+.pickup-payment:has([name=paidNow]:checked) .pickup-payment-details{display:block}
+.pickup-payment-total{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 13px;border-radius:8px;background:var(--owner-active)}
+.pickup-payment-total span{font-size:14px;color:var(--owner-muted)}
+.pickup-payment-total strong{font-size:18px;font-variant-numeric:tabular-nums}
+.pickup-payment-details .owner-payment-info{margin-top:12px}
+.pickup-payment-details .owner-payment-info>p{margin-bottom:12px}
 .owner-settings-gap{height:14px}
 @media screen and (max-width:767px){
  .bar{display:flex;flex-wrap:nowrap;justify-content:space-between;min-height:63px;padding:8px 0;gap:10px}
@@ -343,3 +366,4 @@ label :is(input:not([type=radio],[type=checkbox]),select,textarea){
 @media(forced-colors:active){.ledger-loading::before{border-color:GrayText;border-top-color:Highlight}}
 </style><header><div class="wrap"><div class="bar"><div class="brand"><img class="mark" src="/pwa/icon.svg" width="44" height="44" alt="">Senandika Kopi</div><nav id="nav" aria-label="Main navigation"></nav><a href="/settings" id="settings-link" class="settings-link" aria-label="Settings" data-route></a></div></div></header><main class="wrap content" id="app"><div id="ledger-loading" class="ledger-loading" role="progressbar" aria-label="Loading ledger"></div></main><dialog id="dlg" aria-labelledby="dialog-title"></dialog>
 <template id="art"><div class="art" aria-hidden="true"><svg viewBox="0 0 355 235" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="#bed0a7" stroke-width="2"><path d="m50 52 3 9 10 3-10 4-3 10-4-10-9-4 9-3zM306 127l3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/><path d="m276 36 2 5 6 2-6 2-2 6-2-6-6-2 6-2z"/></g><g transform="rotate(12 224 138)" stroke="#213c2d" stroke-width="3" stroke-linejoin="round"><rect x="201" y="40" width="39" height="17" rx="4" fill="#edb18d"/><path d="M203 56h35v13q0 7 10 13t10 23v86q0 12-12 12h-51q-11 0-11-12v-86q0-17 10-23t9-13z" fill="#c58b61"/><rect x="185" y="115" width="72" height="58" fill="#eab48f"/><path d="M202 46h35m-34 5h34" stroke-width="1.2"/><text x="221" y="142" text-anchor="middle" fill="#243c2d" stroke="none" font-family="Georgia" font-style="italic" font-size="19" font-weight="bold">Latte</text><path d="M207 151h26" stroke-width="1.5"/></g><g transform="rotate(-12 143 130)" stroke="#203b2c" stroke-width="3" stroke-linejoin="round"><rect x="121" y="18" width="42" height="19" rx="4" fill="#b7c89c"/><path d="M123 37h38v14q0 8 12 16t11 25v102q0 12-12 12h-59q-12 0-12-12V92q0-17 11-25t11-16z" fill="#724a34"/><path d="M110 90q0-9 8-16" fill="none" stroke="#d8ad87" stroke-linecap="round"/><rect x="102" y="102" width="81" height="70" fill="#ebe5c7"/><g fill="#294635" stroke="none" text-anchor="middle" font-family="Georgia" font-weight="bold"><text x="142" y="131" font-size="14">Senandika</text><text x="142" y="149" font-size="18">Kopi</text></g><path d="M126 24h32m-32 6h32M127 157h30" stroke-width="1.3"/></g><g transform="translate(73 187) rotate(-25)" stroke="#203b2b" stroke-width="2.4"><ellipse rx="13" ry="8" fill="#dea984"/><path d="M-10 1Q0-4 10 0" fill="none"/></g><g transform="translate(275 190) rotate(23)" stroke="#203b2b" stroke-width="2.4"><ellipse rx="12" ry="7" fill="#dfac85"/><path d="M-9 1Q0-4 9 0" fill="none"/></g></svg></div></template><script>/*CLIENT*/</script></html>
+
